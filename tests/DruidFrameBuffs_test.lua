@@ -79,6 +79,30 @@ W.combat = false
 W.Fire("PLAYER_REGEN_ENABLED")
 W.Check(thorns:IsShown(), "after combat: Thorns button")
 
+print("Clicking in combat: hidden at once, checked again after")
+W.combat = true
+W.Fire("PLAYER_REGEN_DISABLED")
+thorns:Click("LeftButton", true) -- press
+W.Check(thorns:IsShown(), "still there on the press (the cast may happen on release)")
+thorns:Click("LeftButton", false) -- release
+W.Check(not thorns:IsShown(), "hidden on the release, in combat")
+W.Advance(1)
+W.combat = false
+W.Fire("PLAYER_REGEN_ENABLED")
+W.Check(thorns:IsShown() and thorns:GetAlpha() == 1, "cast didn't land: back after combat, fully visible")
+W.combat = true
+thorns:Click("LeftButton", true); thorns:Click("LeftButton", false)
+auras[467] = true
+W.combat = false
+W.Fire("PLAYER_REGEN_ENABLED")
+W.Check(not thorns:IsShown(), "cast landed: stays hidden after combat")
+auras[467] = nil
+W.Fire("UNIT_AURA", "player")
+W.Check(thorns:IsShown(), "Thorns drops later: back")
+thorns:Click("LeftButton", true); thorns:Click("LeftButton", false)
+W.Check(thorns:IsShown(), "out of combat a click fades it instead of hiding at once")
+W.Advance(1)
+
 print("Gift of the Wild counts; unlearned spells don't show")
 auras[1126] = nil
 auras[21849] = true

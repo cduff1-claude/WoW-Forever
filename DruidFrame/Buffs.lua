@@ -116,7 +116,8 @@ local function Enabled()
     return s.buffButtons and (s.buffButtonsPvP or not B.InPvP())
 end
 
--- Fade out after a click, then look again (in case the cast didn't land).
+-- Fade out after a click, then look again (in case the cast didn't land). In combat the click
+-- also hides the button outright (see the secure snippet in B.Create).
 local function FadeUpdate(button, elapsed)
     button.fade = button.fade + elapsed
     if button.fade >= FADE_TIME then
@@ -165,6 +166,15 @@ function B.Create()
         local highlight = button:CreateTexture(nil, "HIGHLIGHT")
         highlight:SetAllPoints(button)
         highlight:SetColorTexture(1, 1, 1, 0.2)
+        -- In combat the button can't be hidden from Lua, so a secure snippet hides it on the
+        -- click's release (after the cast, whichever of down/up casts). Assumed to have landed;
+        -- the buff is checked again once combat ends.
+        if not B.header then
+            B.header = CreateFrame("Frame", nil, UIParent, "SecureHandlerBaseTemplate")
+        end
+        B.header:WrapScript(button, "OnClick", [[ return nil, down and "down" or "up" ]], [[
+            if message == "up" and PlayerInCombat() then self:Hide() end
+        ]])
         button:SetScript("PostClick", function(self)
             if not (ns.Resource and ns.Resource.unlocked) then
                 StartFade(self)
@@ -252,6 +262,12 @@ function B.Check()
     local preview = R.unlocked -- shown while the options are open, so you can see where
     local unavailable = UnitIsDeadOrGhost("player") or (UnitOnTaxi and UnitOnTaxi("player"))
     for _, button in pairs(B.buttons) do
+        -- Hidden mid-fade (by the click in combat): a hidden frame gets no OnUpdate, so the fade
+        -- would never finish. Drop it and check the buff as usual.
+        if button.fade and not button:IsShown() then
+            button:SetScript("OnUpdate", nil)
+            button.fade = nil
+        end
         if not button.fade then
             local buff = button.buff
             local show = button:IsShown()

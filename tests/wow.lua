@@ -249,7 +249,8 @@ end
 -- which keeps its globals between runs. Frame handles are the frames themselves here.
 function W.RunSnippet(header, code, vars, ...)
     if not header._snipEnv then
-        header._snipEnv = setmetatable({ newtable = function(...) return { ... } end },
+        header._snipEnv = setmetatable({ newtable = function(...) return { ... } end,
+                PlayerInCombat = function() return W.combat and true or false end },
             { __index = { tonumber = tonumber, tostring = tostring, type = type, pairs = pairs, ipairs = ipairs,
                 math = math, string = string, table = table, print = print } })
     end
@@ -263,12 +264,19 @@ function Frame:SetFrameRef(name, f) self._refs = self._refs or {}; self._refs[na
 function Frame:GetFrameRef(name) return self._refs and self._refs[name] end
 function Frame:Execute(code) return W.RunSnippet(self, code, { self = self }) end
 function Frame:RunAttribute(name, ...) return W.RunSnippet(self, self._attrs[name], { self = self }, ...) end
--- WrapScript: the snippet runs before the frame's own script, with self = the frame, owner = header.
-function Frame:WrapScript(frame, script, pre)
+-- WrapScript: the pre snippet runs before the frame's own script, with self = the frame, owner =
+-- header; returning false cancels, and its second return value reaches the post snippet as message.
+function Frame:WrapScript(frame, script, pre, post)
     local header, old = self, frame._scripts[script]
     frame._scripts[script] = function(f, button, down)
-        W.RunSnippet(header, pre, { self = f, owner = header, button = button, down = down })
+        local vars = { self = f, owner = header, button = button, down = down, message = nil }
+        local ok, message = W.RunSnippet(header, pre, vars)
+        if ok == false then return end
         if old then old(f, button, down) end
+        if post then
+            vars.message = message
+            W.RunSnippet(header, post, vars)
+        end
     end
 end
 function Frame:GetAttribute(k) return self._attrs[k] end
@@ -276,11 +284,11 @@ function Frame:GetAttribute(k) return self._attrs[k] end
 function Frame:SetChecked(v) self._checked = v and true or false end
 function Frame:GetChecked() return self._checked end
 -- As the client does: PreClick, OnClick, then PostClick.
-function Frame:Click(button)
+function Frame:Click(button, down)
     button = button or "LeftButton"
     for _, name in ipairs({ "PreClick", "OnClick", "PostClick" }) do
         local fn = self._scripts[name]
-        if fn then fn(self, button, false) end
+        if fn then fn(self, button, down or false) end
     end
 end
 
